@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>現場黒板カメラ</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#17573f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1a15);--ink:light-dark(#14211b,#eef5f0);--sub:light-dark(#4c5d54,#a9bdb2);--line:light-dark(#b9c6bf,#3b5146);--field:light-dark(#fff,#18271f);--soft:light-dark(#edf2ef,#18271f);--board:#17573f;--go:#ffd21f;--bad:light-dark(#b3261e,#ff9c92)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding:72px 0 110px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip}
+header{background:var(--board);color:#fff;padding:12px 16px 0}
+header>div,main{max-width:1080px;margin:auto}
+h1{font-size:22px;line-height:1.3;margin:0}
+#state{font-size:14px;margin:2px 0 10px}
+nav{display:flex;gap:4px}
+nav button{flex:1;max-width:200px;border:0;border-radius:8px 8px 0 0;background:#0f4230;color:#fff}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding:16px 16px 120px}
+button,.btn,input,select,textarea{font:inherit;min-height:48px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:9px 12px}
+button,.btn{font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+:focus-visible,.btn:focus-within{outline:3px solid #2f8cff;outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.go{background:var(--go);color:#14211b;border-color:var(--go)}
+.danger{color:var(--bad);border-color:currentColor}
+input,select,textarea{width:100%;display:block}
+textarea{resize:vertical}
+label.f{display:block;font-size:14px;color:var(--sub);font-weight:600}
+label.f>*{margin-top:3px;font-weight:400;color:var(--ink);font-size:16px}
+#shoot{display:grid;gap:20px}
+@media(min-width:760px){#shoot{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.pic{position:sticky;top:12px;align-self:start}}
+#cv{display:block;width:100%;max-height:62vh;object-fit:contain;background:var(--soft);border-radius:6px;cursor:pointer}
+.hint{font-size:14px;color:var(--sub);margin:8px 0}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+.wide{grid-column:1/-1}
+.bar{position:fixed;z-index:2;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.bar>div{max-width:1048px;margin:auto;display:flex;gap:10px}
+.bar .go{flex:2;font-size:18px;min-height:56px}.bar .alt{flex:1;min-height:56px}
+.btn input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+#msg{position:fixed;z-index:3;left:16px;right:16px;bottom:96px;max-width:560px;margin:auto;background:#14211b;color:#fff;border:1px solid #6d8578;border-radius:8px;padding:12px 16px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end;margin-bottom:16px}
+#items{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px 12px}
+#items button{display:block;padding:0;border:0;background:none;text-align:left;font-weight:400;font-size:14px;line-height:1.4}
+#items img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--soft);border-radius:6px;display:block;margin-bottom:5px}
+#items b{display:block}#items .wait{color:var(--bad);font-weight:600}
+#empty{background:var(--soft);border-radius:8px;padding:36px 20px;text-align:center}
+#more{margin:18px auto;display:flex}
+dialog{border:0;border-radius:10px;padding:16px;width:min(760px,calc(100vw - 20px));max-height:92vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#000a}
+dialog img{display:block;max-width:100%;max-height:55vh;margin:auto;border-radius:4px}
+dialog p{margin:12px 0;overflow-wrap:anywhere;white-space:pre-line}
+.acts{display:flex;flex-wrap:wrap;gap:10px}.acts button{flex:1 1 140px}
+details{border-top:1px solid var(--line);margin-top:22px;padding-top:10px}summary{min-height:44px;cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<header><div>
+<h1>現場黒板カメラ</h1>
+<p id="state" role="status">写真を読み込んでいます</p>
+<nav role="tablist"><button id="tab-shoot" role="tab" aria-selected="true">撮影</button><button id="tab-list" role="tab" aria-selected="false">写真一覧</button></nav>
+</div></header>
+<main>
+<section id="shoot">
+ <div class="pic">
+  <canvas id="cv" width="1600" height="1200" role="img" aria-label="黒板入り写真のプレビュー"></canvas>
+  <p class="hint" id="hint">写真の四隅に近い所をタップすると、黒板がその隅へ移ります。</p>
+ </div>
+ <div class="form">
+  <label class="f wide">業務名<input id="project" list="projects" autocomplete="off"></label><datalist id="projects"></datalist>
+  <label class="f wide">調査箇所<input id="site" autocomplete="off"></label>
+  <label class="f">孔番号<input id="hole" placeholder="例 No.1" autocomplete="off"></label>
+  <label class="f">深度（GL-m）<input id="depth" inputmode="decimal" placeholder="例 5.15" autocomplete="off"></label>
+  <label class="f wide">工種・撮影項目<input id="kind" list="kinds" autocomplete="off"></label><datalist id="kinds"></datalist>
+  <label class="f wide">よく使う項目<select id="preset"><option value="">選ぶと上の欄に入ります</option></select></label>
+  <label class="f wide">記事<textarea id="note" rows="2" placeholder="例 標準貫入試験 落下高 76cm"></textarea></label>
+  <label class="f wide">受注者<input id="company" autocomplete="organization"></label>
+  <label class="f wide">撮影者（黒板には入りません）<input id="by" autocomplete="name"></label>
+  <label class="f">撮影日<input id="day" type="date"></label>
+  <label class="f">黒板の位置<select id="pos"><option value="bl">左下</option><option value="br">右下</option><option value="tl">左上</option><option value="tr">右上</option><option value="none">黒板なし</option></select></label>
+  <label class="f">黒板の大きさ<select id="size"><option value=".34">小</option><option value=".43" selected>中</option><option value=".54">大</option></select></label>
+  <label class="f">黒板入りの画素<select id="px"><option value="1280">長辺1280（約120万）</option><option value="1600" selected>長辺1600（約190万）</option><option value="2048">長辺2048（約310万）</option></select></label>
+ </div>
+</section>
+<section id="list" hidden>
+ <div class="filters">
+  <label class="f">業務名<select id="f-project"></select></label>
+  <label class="f">孔番号<select id="f-hole"></select></label>
+  <button id="send" class="go">未送付の写真を送る</button>
+  <button id="ledger">Excel台帳を作る</button>
+ </div>
+ <p class="hint" id="count"></p>
+ <div id="items"></div>
+ <button id="more" hidden>さらに表示</button>
+ <div id="empty">まだ写真がありません。<br>「撮影」で黒板を書いて、1枚撮ってください。</div>
+ <details><summary>保存と提出について</summary>
+ <p>撮影した原本と、黒板入りの写真を別々に保存します。原本には手を加えません。写真はこのスマホの中だけにあり、自動では会社へ送られません。スマホの故障やブラウザのデータ削除で消えるため、その日のうちに「未送付の写真を送る」で会社の保存先へ送ってください。</p>
+ <p>このアプリには、信憑性確認（改ざん検知）機能がありません。公共業務へ提出する写真は、使用できるかどうかを事前に発注者へ確認してください。</p></details>
+</section>
+</main>
+<div class="bar" id="bar"><div id="b-shoot">
+ <label class="btn go">撮影する<input id="cam" type="file" accept="image/*" capture="environment"></label>
+ <label class="btn alt">写真を選ぶ<input id="pick" type="file" accept="image/*"></label>
+</div><div id="b-save" hidden><button id="save" class="go">この写真を保存</button><button id="redo" class="alt">取り消す</button></div></div>
+<div id="msg" role="alert" hidden></div>
+<dialog id="dlg" aria-label="写真の詳細"><img id="d-img" alt=""><p id="d-txt"></p><div class="acts"><button id="d-save" class="go">黒板入りを送る・保存</button><button id="d-orig">原本を送る・保存</button><button id="d-del" class="danger">削除</button><button id="d-close">閉じる</button></div></dialog>
+<script>
+{
+const $=i=>document.getElementById(i);
+const KINDS=['着手前','完了','調査位置・孔口標高測量','足場仮設','機械据付','試掘・埋設物確認','掘削状況','標準貫入試験','サンプリング','孔内水平載荷試験','現場透水試験','地下水位測定','残尺確認','検尺','コア箱・標本','閉孔','原状復旧','使用機材','KY活動','安全施設'];
+const FIELDS=['project','site','hole','depth','kind','note','company','by','pos','size','px'];
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const wa=s=>s?s.replace(/^(\d+)-(\d+)-(\d+)$/,(_,y,m,d)=>`${y}年${+m}月${+d}日`):'';
+let book=null,photo=null,rows=[],pend=[],db=null,assets=null,dl=null,shown=30,cur=null,urls=new Map(),syncing=false,dbErr='',ready=false,dayTouched=false,mt;
+const say=(t,ms=5000)=>{$('msg').textContent=t;$('msg').hidden=false;clearTimeout(mt);mt=setTimeout(()=>$('msg').hidden=true,ms)};
+
+/* 端末内の未送信置き場（IndexedDB） */
+const idb=new Promise((ok,ng)=>{const r=indexedDB.open('koji-camera',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)});
+idb.catch(()=>{});
+const q=async(mode,fn)=>{const d=await idb;return new Promise((ok,ng)=>{const t=d.transaction('q',mode),r=fn(t.objectStore('q'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>ng(t.error)})};
+
+/* 黒板 */
+const form=()=>Object.fromEntries([...FIELDS,'day'].map(k=>[k,$(k).value.trim()]));
+const fit=(c,t,x,y,w,h,max)=>{let s=Math.min(max,h*.72);c.font=`600 ${s}px "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif`;const m=c.measureText(t).width;if(m>w){s*=w/m;c.font=c.font.replace(/[\d.]+px/,s+'px')}c.fillText(t,x,y+h/2)};
+const wrap=(c,t,w)=>{const out=[];for(const p of t.split('\n')){let l='';for(const ch of p){if(l&&c.measureText(l+ch).width>w){out.push(l);l=''}l+=ch}out.push(l)}return out};
+function board(c,W,H,f){
+ if(f.pos==='none')return;
+ const w=Math.min(W*.92,Math.sqrt(W*H*4/3)*f.size),h=w*.75,m=Math.min(W,H)*.02,b=w*.018;
+ const x0=f.pos[1]==='l'?m:W-w-m,y0=f.pos[0]==='t'?m:H-h-m;
+ c.fillStyle='#d9dcd8';c.fillRect(x0,y0,w,h);c.fillStyle='#17573f';c.fillRect(x0+b,y0+b,w-2*b,h-2*b);
+ const x=x0+b,y=y0+b,iw=w-2*b,ih=h-2*b,r=ih/8.4,k=iw*.21,p=iw*.018;
+ c.strokeStyle='#fff';c.fillStyle='#fff';c.lineWidth=Math.max(1,w*.003);c.textBaseline='middle';c.textAlign='left';
+ const line=(a,b2,d,e)=>{c.beginPath();c.moveTo(a,b2);c.lineTo(d,e);c.stroke()};
+ const row=(i,l,v)=>{fit(c,l,x+p,y+i*r,k-2*p,r,r*.42);fit(c,v,x+k+p,y+i*r,iw-k-2*p,r,r*.58);line(x,y+(i+1)*r,x+iw,y+(i+1)*r)};
+ row(0,'業務名',f.project);row(1,'調査箇所',f.site);
+ fit(c,'孔番号',x+p,y+2*r,k-2*p,r,r*.42);fit(c,f.hole,x+k+p,y+2*r,iw*.25-2*p,r,r*.58);
+ const x2=x+k+iw*.25;fit(c,'深度',x2+p,y+2*r,iw*.13-2*p,r,r*.42);fit(c,f.depth?`GL-${f.depth.replace(/^(GL)?\s*-?\s*/i,'')}m`:'',x2+iw*.13+p,y+2*r,iw*.41-2*p,r,r*.58);
+ line(x2,y+2*r,x2,y+3*r);line(x2+iw*.13,y+2*r,x2+iw*.13,y+3*r);line(x,y+3*r,x+iw,y+3*r);
+ row(3,'撮影項目',f.kind);
+ const ny=y+4*r,nh=ih-6*r;let s=r*.62,L;
+ for(;;){c.font=`600 ${s}px "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif`;L=wrap(c,f.note,iw-2*p);if(L.length*s*1.25<=nh*.94||s<r*.14)break;s*=.93}
+ L.forEach((t,i)=>c.fillText(t,x+p,ny+nh*.04+s*1.25*(i+.5)));
+ line(x,y+ih-2*r,x+iw,y+ih-2*r);
+ const g=ih/r-2;row(g,'撮影日',wa(f.day));
+ fit(c,'受注者',x+p,y+(g+1)*r,k-2*p,r,r*.42);fit(c,f.company,x+k+p,y+(g+1)*r,iw-k-2*p,r,r*.58);
+ line(x+k,y,x+k,y+4*r);line(x+k,y+ih-2*r,x+k,y+ih);
+}
+function draw(cv,img,f){
+ const iw=img?img.naturalWidth:4,ih=img?img.naturalHeight:3,s=img?Math.min(1,f.px/Math.max(iw,ih)):f.px/4;
+ cv.width=Math.round(iw*s);cv.height=Math.round(ih*s);const c=cv.getContext('2d'),W=cv.width,H=cv.height;
+ if(img){c.imageSmoothingQuality='high';c.drawImage(img,0,0,W,H)}
+ else{c.fillStyle='#aebdb5';c.fillRect(0,0,W,H);c.fillStyle='#14211b';c.textAlign='center';c.textBaseline='middle';c.font=`600 ${W*.034}px sans-serif`;c.fillText('撮影すると、ここに写真が入ります',W/2,f.pos[0]==='t'?H*.86:H*.14)}
+ board(c,W,H,f);
+}
+const redraw=()=>draw($('cv'),photo&&photo.img,form());
+const keep=()=>{try{localStorage.setItem('koji-form',JSON.stringify(form()))}catch{}};
+try{const o=JSON.parse(localStorage.getItem('koji-form')||'{}');for(const k of FIELDS)if(o[k])$(k).value=o[k]}catch{}
+$('day').value=ymd(new Date());
+$('preset').innerHTML+=KINDS.map(k=>`<option>${k}</option>`).join('');$('kinds').innerHTML=KINDS.map(k=>`<option value="${k}">`).join('');
+$('preset').onchange=e=>{if(e.target.value){$('kind').value=e.target.value;e.target.value='';keep();redraw()}};
+for(const k of [...FIELDS,'day'])$(k).addEventListener('input',()=>{if(k==='day')dayTouched=true;keep();redraw()});
+$('cv').onclick=e=>{const r=$('cv').getBoundingClientRect();$('pos').value=(e.clientY-r.top<r.height/2?'t':'b')+(e.clientX-r.left<r.width/2?'l':'r');keep();redraw()};
+
+/* 撮影 */
+async function take(e,fromCam){
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ const u=URL.createObjectURL(file),img=new Image;img.src=u;
+ try{await img.decode()}catch{URL.revokeObjectURL(u);say('この写真は開けませんでした。カメラの設定をJPEG（互換性優先）にして撮り直してください。',9000);return}
+ if(photo)URL.revokeObjectURL(photo.u);
+ const at=fromCam?Date.now():file.lastModified||Date.now();
+ photo={file,img,u,at};if(!dayTouched||!fromCam)$('day').value=ymd(new Date(at));
+ $('b-shoot').hidden=true;$('b-save').hidden=false;
+ $('hint').textContent=fromCam?'黒板の内容と位置を確かめて保存してください。':'選んだ写真の撮影日は、ファイルの日付から入れています。違うときは直してください。';
+ redraw();scrollTo(0,0);
+}
+$('cam').onchange=e=>take(e,true);$('pick').onchange=e=>take(e,false);
+function reset(){if(photo)URL.revokeObjectURL(photo.u);photo=null;dayTouched=false;$('day').value=ymd(new Date());$('b-shoot').hidden=false;$('b-save').hidden=true;$('hint').textContent='写真の四隅に近い所をタップすると、黒板がその隅へ移ります。';redraw()}
+$('redo').onclick=reset;
+const jpg=(cv,k=.92)=>new Promise((ok,ng)=>cv.toBlob(b=>b?ok(b):ng(Error('blob')),'image/jpeg',k));
+$('save').onclick=async()=>{
+ if(!photo)return;$('save').disabled=true;
+ try{
+  const f=form(),cv=document.createElement('canvas');draw(cv,photo.img,f);
+  const img=await jpg(cv);let orig=photo.file;
+  if(!['image/jpeg','image/png','image/webp'].includes(orig.type)){const o=document.createElement('canvas');draw(o,photo.img,{...f,px:1e9,pos:'none'});orig=await jpg(o,.95)}
+  else orig=new Blob([orig],{type:orig.type});
+  const id=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+  const {pos,size,px,...meta}=f,it={id,meta:{...meta,at:photo.at,w:cv.width,h:cv.height},img,orig};
+  let kept=true;try{await q('readwrite',s=>s.put(it))}catch{kept=false}
+  pend.push(it);reset();list();sync();
+  say(kept?'保存しました。続けて撮影できます。':'端末内に保存できませんでした。画面を閉じる前に「写真一覧」から送ってください。',kept?3000:12000);
+ }catch{say('保存できませんでした。写真は残っています。もう一度押してください。')}
+ $('save').disabled=false;
+};
+
+/* 送付：1回に10枚分（原本と黒板入り）まで */
+const left=()=>hit().filter(r=>!r.sent);
+function state(){const n=pend.filter(p=>!p.meta.sent).length;$('state').textContent=!ready?'写真を読み込んでいます':n?`このスマホに保存中。未送付 ${n}枚`:pend.length?'すべて送付済み':'撮った写真はこのスマホに保存します'}
+async function sync(){state()}
+async function handOver(files){
+ if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});return true}catch(e){if(e.name==='AbortError')return false;throw e}}
+ for(const f of files){const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);await new Promise(k=>setTimeout(k,250))}
+ return true;
+}
+const mark=async rs=>{for(const r of rs){const p=pend.find(x=>x.id===r.id);if(!p)continue;p.meta.sent=Date.now();nodes.delete(r.id+'p');await q('readwrite',s=>s.put(p)).catch(()=>{})}list()};
+const files=r=>['img','orig'].map(k=>new File([r.p[k]],nameOf(r,k),{type:r.p[k].type}));
+
+/* 一覧 */
+const all=()=>[...rows,...pend.filter(p=>!rows.some(r=>r.id===p.id)).map(p=>({id:p.id,...p.meta,p}))].sort((a,b)=>(b.day||'').localeCompare(a.day||'')||b.at-a.at);
+const src=(r,k='img')=>{if(!r.p)return '/_blob/'+r[k];const id=r.id+k;if(!urls.has(id))urls.set(id,URL.createObjectURL(r.p[k]));return urls.get(id)};
+const hit=()=>all().filter(r=>(!$('f-project').value||r.project===$('f-project').value)&&(!$('f-hole').value||r.hole===$('f-hole').value));
+const opts=(el,vals,first)=>{const v=el.value;el.replaceChildren(new Option(first,''),...[...new Set(vals.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja',{numeric:true})).map(x=>new Option(x,x)));el.value=v;if(el.selectedIndex<0)el.value=''};
+const title=r=>[r.hole,r.depth&&`GL-${String(r.depth).replace(/^(GL)?\s*-?\s*/i,'')}m`].filter(Boolean).join(' ')||'孔番号なし';
+const nodes=new Map();
+function list(){
+ const a=all();opts($('f-project'),a.map(r=>r.project),'すべて');opts($('f-hole'),a.filter(r=>!$('f-project').value||r.project===$('f-project').value).map(r=>r.hole),'すべて');
+ $('projects').replaceChildren(...[...new Set(a.map(r=>r.project).filter(Boolean))].map(v=>new Option(v,v)));
+ const h=hit();$('count').textContent=a.length?`${h.length}枚`:'';$('empty').hidden=a.length>0;$('ledger').disabled=!h.length;{const n=h.filter(r=>!r.sent).length;$('send').disabled=!n;$('send').textContent=n>10?`未送付の写真を送る（${n}枚中10枚）`:'未送付の写真を送る'};book=null;$('ledger').textContent='Excel台帳を作る';
+ $('items').replaceChildren(...h.slice(0,shown).map(r=>{
+  const key=r.id+(r.p?'p':'');if(nodes.has(key))return nodes.get(key);
+  const b=document.createElement('button'),im=new Image,t=document.createElement('b'),s=document.createElement('span');
+  im.loading='lazy';im.alt='';im.src=src(r);t.textContent=r.kind||'項目なし';s.textContent=`${title(r)}\n${wa(r.day)}`;s.style.whiteSpace='pre-line';b.append(im,t,s);
+  if(!r.sent){const w=document.createElement('span');w.className='wait';w.textContent=' 未送付';b.append(w)}
+  b.onclick=()=>open(r);nodes.set(key,b);return b}));
+ $('more').hidden=h.length<=shown;state();
+}
+$('f-project').onchange=$('f-hole').onchange=()=>{shown=30;list()};$('more').onclick=()=>{shown+=30;list()};
+const info=r=>[['業務名',r.project],['調査箇所',r.site],['孔番号・深度',title(r)],['撮影項目',r.kind],['記事',r.note],['撮影日',wa(r.day)],['受注者',r.company],['撮影者',r.by]].filter(x=>x[1]);
+const open=r=>{cur=r;$('d-img').src=src(r);$('d-img').alt=r.kind||'';$('d-txt').textContent=info(r).map(x=>x.join('：')).join('\n');$('d-del').textContent='削除';$('dlg').showModal()};
+$('d-close').onclick=()=>$('dlg').close();
+$('d-del').onclick=async()=>{
+ const b=$('d-del');if(b.textContent==='削除'){b.textContent='もう一度押すと原本も消えます';return}
+ const r=cur,p=pend.find(x=>x.id===r.id);
+ if(p&&syncing){say('送信中です。終わってから削除してください。');return}
+ b.disabled=true;
+ try{if(p){await q('readwrite',s=>s.delete(r.id)).catch(()=>{});pend=pend.filter(x=>x!==p);if(assets)for(const a of [p.origId,p.imgId])if(a)assets.delete(a).catch(()=>{})}
+ else{if(!assets)throw{code:'not_uploader'};for(const a of [r.orig,r.img])await assets.delete(a);await db.doc('photos/'+r.id).delete();rows=rows.filter(x=>x.id!==r.id)}
+ $('dlg').close();list();say('削除しました。',2500)}catch(e){say(e&&e.code==='not_uploader'?'他の人が撮った写真は削除できません。管理者に頼んでください。':'削除できませんでした。通信を確かめてください。',7000)}
+ b.disabled=false};
+const blob=async(r,k='img')=>{if(r.p)return r.p[k];const x=await fetch(src(r,k));if(!x.ok)throw Error('fetch');return x.blob()};
+const safe=s=>String(s||'').replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,30);
+const fname=r=>[r.day.replace(/-/g,''),safe(r.hole),safe(r.kind),r.id.slice(-6)].filter(Boolean).join('_');
+const nameOf=(r,k)=>`${fname(r)}${k==='orig'?'_原本':''}.${{'image/png':'png','image/webp':'webp'}[r.p[k].type]||'jpg'}`;
+const fail=()=>say('送れませんでした。枚数を絞るか、もう一度押してください。',7000);
+const out=async k=>{try{await handOver([files(cur)[k==='orig'?1:0]])}catch{fail()}};
+$('d-save').onclick=()=>out('img');$('d-orig').onclick=()=>out('orig');
+$('send').onclick=async()=>{const rs=left().reverse().slice(0,10);if(!rs.length)return;$('send').disabled=true;try{if(await handOver(rs.flatMap(files))){await mark(rs);say(`${rs.length}枚を送付済みにしました。送り先に届いているか確かめてください。`,6000)}}catch{fail()}list()};
+
+/* Excel台帳：A4縦、1ページ3枚 */
+let xl;const lib=()=>xl||=new Promise((ok,ng)=>{const s=document.createElement('script');s.src='exceljs.min.js';s.onload=ok;s.onerror=()=>{xl=null;ng(Error('lib'))};document.head.append(s)});
+async function workbook(rs,prog=()=>{}){
+ const wb=new ExcelJS.Workbook,ws=wb.addWorksheet('写真台帳',{pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.5,right:.4,top:.5,bottom:.5,header:.2,footer:.25}}});
+ ws.headerFooter.oddFooter='&C&P / &N';ws.columns=[{width:52},{width:2},{width:13},{width:27}];
+ const N=9,edge={style:'thin',color:{argb:'FF7A8A81'}};
+ for(let i=0;i<rs.length;i++){
+  prog(i+1);const r=rs[i],top=i*N+1,b=await blob(r),id=wb.addImage({buffer:await b.arrayBuffer(),extension:'jpeg'});
+  for(let j=0;j<N-1;j++)ws.getRow(top+j).height=29;ws.getRow(top+N-1).height=12;
+  const bw=369,bh=309,s=Math.min(bw/r.w,bh/r.h),w=r.w*s,h=r.h*s;
+  ws.addImage(id,{tl:{col:(bw-w)/2/bw,row:top-1+(bh-h)/2/(bh/8)},ext:{width:w,height:h},editAs:'oneCell'});
+  [['写真番号',i+1],['業務名',r.project],['調査箇所',r.site],['孔番号',r.hole],['深度',r.depth?title({depth:r.depth}):''],['撮影項目',r.kind],['撮影日',wa(r.day)],['記事',r.note]].forEach(([k,v],j)=>{
+   const a=ws.getCell(top+j,3),c=ws.getCell(top+j,4);a.value=k;c.value=v||'';for(const x of [a,c]){x.border={top:edge,bottom:edge,left:edge,right:edge};x.alignment={vertical:'middle',horizontal:'left',wrapText:true,shrinkToFit:false};x.font={name:'游ゴシック',size:x===a?9:10}}});
+  if(i%3===2&&i<rs.length-1)ws.getRow(top+N-1).addPageBreak();
+ }
+ return wb.xlsx.writeBuffer();
+}
+$('ledger').onclick=async()=>{
+ const b=$('ledger');if(book){try{await handOver([book])}catch{fail()}return}
+ const rs=hit().reverse();b.disabled=true;
+ try{b.textContent='準備中';await lib();const buf=await workbook(rs,n=>b.textContent=`作成中 ${n}/${rs.length}`);
+ book=new File([buf],`写真台帳_${safe($('f-project').value)||'全業務'}_${ymd(new Date()).replace(/-/g,'')}.xlsx`,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});b.textContent='できた台帳を送る'}
+ catch{b.textContent='Excel台帳を作る';say('台帳を作れませんでした。孔番号で枚数を絞ってください。',8000)}
+ b.disabled=false};
+
+/* 画面切替 */
+const tab=n=>{const l=n==='list';$('shoot').hidden=l;$('list').hidden=!l;$('bar').hidden=l;$('tab-list').setAttribute('aria-selected',l);$('tab-shoot').setAttribute('aria-selected',!l)};
+$('tab-list').onclick=()=>{location.hash='list';tab('list')};$('tab-shoot').onclick=()=>{location.hash='shoot';tab('shoot')};
+addEventListener('hashchange',()=>tab(location.hash.slice(1)));tab(location.hash.slice(1));
+
+redraw();list();
+q('readonly',s=>s.getAll()).then(a=>{pend=[...a.filter(x=>!pend.some(p=>p.id===x.id)),...pend];ready=true;list()}).catch(()=>{ready=true;list();say('このブラウザでは写真を保存できません。プライベートモードを終了して開き直してください。',15000)});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
