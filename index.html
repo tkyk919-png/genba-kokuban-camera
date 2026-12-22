@@ -37,6 +37,13 @@ label.f>*{margin-top:3px;font-weight:400;color:var(--ink);font-size:16px}
 #shoot{display:grid;gap:20px}
 @media(min-width:760px){#shoot{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.pic{position:sticky;top:12px;align-self:start}}
 #cv{display:block;width:100%;max-height:62vh;object-fit:contain;background:var(--soft);border-radius:6px;cursor:pointer}
+.seg{border:0;margin:0 0 12px;padding:0;display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center;font-weight:600}
+.seg label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--field)}
+.seg label:has(:checked){background:var(--board);border-color:var(--board);color:#fff}
+.seg label:has(:focus-visible){outline:3px solid #2f8cff;outline-offset:2px}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.seg i{display:block;border:2px solid currentColor;border-radius:3px;width:22px;height:16px}.seg .v i{width:16px;height:22px}
+#turn{border:2px solid var(--bad);border-radius:8px;padding:12px;margin:12px 0}#turn p{margin:0 0 10px;font-weight:600}
 .hint{font-size:14px;color:var(--sub);margin:8px 0}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
 .wide{grid-column:1/-1}
@@ -69,6 +76,8 @@ details{border-top:1px solid var(--line);margin-top:22px;padding-top:10px}summar
 <main>
 <section id="shoot">
  <div class="pic">
+  <div class="seg" role="radiogroup" aria-label="写真の向き"><span>写真の向き</span><label><input type="radio" name="dir" id="dir-h" checked><i></i>横</label><label class="v"><input type="radio" name="dir" id="dir-v"><i></i>縦</label></div>
+  <div id="turn" role="status" hidden><p id="turn-t"></p><div class="acts"><label class="btn go" style="flex:1 1 140px">撮り直す<input id="cam2" type="file" accept="image/*" capture="environment"></label><button id="rot">90度回す</button></div></div>
   <canvas id="cv" width="1600" height="1200" role="img" aria-label="黒板入り写真のプレビュー"></canvas>
   <p class="hint" id="hint">写真の四隅に近い所をタップすると、黒板がその隅へ移ります。</p>
  </div>
@@ -152,14 +161,20 @@ function board(c,W,H,f){
  fit(c,'受注者',x+p,y+(g+1)*r,k-2*p,r,r*.42);fit(c,f.company,x+k+p,y+(g+1)*r,iw-k-2*p,r,r*.58);
  line(x+k,y,x+k,y+4*r);line(x+k,y+ih-2*r,x+k,y+ih);
 }
-function draw(cv,img,f){
- const iw=img?img.naturalWidth:4,ih=img?img.naturalHeight:3,s=img?Math.min(1,f.px/Math.max(iw,ih)):f.px/4;
+function draw(cv,img,f,rot=0){
+ const v=$('dir-v').checked,q90=rot%2,a=img?img.naturalWidth:v?3:4,b=img?img.naturalHeight:v?4:3,iw=q90?b:a,ih=q90?a:b,s=img?Math.min(1,f.px/Math.max(iw,ih)):f.px/4;
  cv.width=Math.round(iw*s);cv.height=Math.round(ih*s);const c=cv.getContext('2d'),W=cv.width,H=cv.height;
- if(img){c.imageSmoothingQuality='high';c.drawImage(img,0,0,W,H)}
+ if(img){c.imageSmoothingQuality='high';c.save();c.translate(W/2,H/2);c.rotate(rot*Math.PI/2);const w=q90?H:W,h=q90?W:H;c.drawImage(img,-w/2,-h/2,w,h);c.restore()}
  else{c.fillStyle='#aebdb5';c.fillRect(0,0,W,H);c.fillStyle='#14211b';c.textAlign='center';c.textBaseline='middle';c.font=`600 ${W*.034}px sans-serif`;c.fillText('撮影すると、ここに写真が入ります',W/2,f.pos[0]==='t'?H*.86:H*.14)}
  board(c,W,H,f);
 }
-const redraw=()=>draw($('cv'),photo&&photo.img,form());
+function redraw(){
+ const cv=$('cv');draw(cv,photo&&photo.img,form(),photo?photo.rot:0);
+ const v=$('dir-v').checked,is=cv.height>cv.width,bad=!!photo&&cv.width!==cv.height&&is!==v,n=is?'縦':'横';
+ $('turn').hidden=!bad;$('save').textContent=bad?`${n}のまま保存`:'この写真を保存';
+ if(bad)$('turn-t').textContent=`写真が${n}向きです。${v?'縦':'横'}にするには、スマホを${v?'縦':'横'}に持って撮り直してください。`;
+}
+$('dir-h').onchange=$('dir-v').onchange=redraw;$('rot').onclick=()=>{if(photo){photo.rot=(photo.rot+1)%4;redraw()}};
 const keep=()=>{try{localStorage.setItem('koji-form',JSON.stringify(form()))}catch{}};
 try{const o=JSON.parse(localStorage.getItem('koji-form')||'{}');for(const k of FIELDS)if(o[k])$(k).value=o[k]}catch{}
 $('day').value=ymd(new Date());
@@ -175,19 +190,19 @@ async function take(e,fromCam){
  try{await img.decode()}catch{URL.revokeObjectURL(u);say('この写真は開けませんでした。カメラの設定をJPEG（互換性優先）にして撮り直してください。',9000);return}
  if(photo)URL.revokeObjectURL(photo.u);
  const at=fromCam?Date.now():file.lastModified||Date.now();
- photo={file,img,u,at};if(!dayTouched||!fromCam)$('day').value=ymd(new Date(at));
+ photo={file,img,u,at,rot:0};if(!dayTouched||!fromCam)$('day').value=ymd(new Date(at));
  $('b-shoot').hidden=true;$('b-save').hidden=false;
  $('hint').textContent=fromCam?'黒板の内容と位置を確かめて保存してください。':'選んだ写真の撮影日は、ファイルの日付から入れています。違うときは直してください。';
  redraw();scrollTo(0,0);
 }
-$('cam').onchange=e=>take(e,true);$('pick').onchange=e=>take(e,false);
+$('cam').onchange=$('cam2').onchange=e=>take(e,true);$('pick').onchange=e=>take(e,false);
 function reset(){if(photo)URL.revokeObjectURL(photo.u);photo=null;dayTouched=false;$('day').value=ymd(new Date());$('b-shoot').hidden=false;$('b-save').hidden=true;$('hint').textContent='写真の四隅に近い所をタップすると、黒板がその隅へ移ります。';redraw()}
 $('redo').onclick=reset;
 const jpg=(cv,k=.92)=>new Promise((ok,ng)=>cv.toBlob(b=>b?ok(b):ng(Error('blob')),'image/jpeg',k));
 $('save').onclick=async()=>{
  if(!photo)return;$('save').disabled=true;
  try{
-  const f=form(),cv=document.createElement('canvas');draw(cv,photo.img,f);
+  const f=form(),cv=document.createElement('canvas');draw(cv,photo.img,f,photo.rot);
   const img=await jpg(cv);let orig=photo.file;
   if(!['image/jpeg','image/png','image/webp'].includes(orig.type)){const o=document.createElement('canvas');draw(o,photo.img,{...f,px:1e9,pos:'none'});orig=await jpg(o,.95)}
   else orig=new Blob([orig],{type:orig.type});
@@ -286,7 +301,7 @@ addEventListener('hashchange',()=>tab(location.hash.slice(1)));tab(location.hash
 redraw();list();
 q('readonly',s=>s.getAll()).then(a=>{pend=[...a.filter(x=>!pend.some(p=>p.id===x.id)),...pend];ready=true;list()}).catch(()=>{ready=true;list();say('このブラウザでは写真を保存できません。プライベートモードを終了して開き直してください。',15000)});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){const had=navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!photo&&!$('dlg').open)location.reload()});navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>
 </body>
