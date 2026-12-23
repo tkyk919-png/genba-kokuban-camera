@@ -32,6 +32,10 @@ button:disabled{opacity:.5;cursor:default}
 .danger{color:var(--bad);border-color:currentColor}
 input,select,textarea{width:100%;display:block}
 textarea{resize:vertical}
+/* iPhoneの日付欄は中身の幅で広がるため固定する */
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;height:48px;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+select{height:48px;text-overflow:ellipsis}
 label.f{display:block;font-size:14px;color:var(--sub);font-weight:600}
 label.f>*{margin-top:3px;font-weight:400;color:var(--ink);font-size:16px}
 #shoot{display:grid;gap:20px}
@@ -92,7 +96,7 @@ details{border-top:1px solid var(--line);margin-top:22px;padding-top:10px}summar
   <label class="f">撮影日<input id="day" type="date"></label>
   <label class="f">黒板の位置<select id="pos"><option value="bl">左下</option><option value="br">右下</option><option value="tl">左上</option><option value="tr">右上</option><option value="none">黒板なし</option></select></label>
   <label class="f">黒板の大きさ<select id="size"><option value=".34">小</option><option value=".43" selected>中</option><option value=".54">大</option></select></label>
-  <label class="f">黒板入りの画素<select id="px"><option value="1280">長辺1280（約120万）</option><option value="1600" selected>長辺1600（約190万）</option><option value="2048">長辺2048（約310万）</option></select></label>
+  <label class="f">黒板入りの画素<select id="px"><option value="1280">約120万画素</option><option value="1600" selected>約190万画素</option><option value="2048">約310万画素</option></select></label>
  </div>
 </section>
 <section id="list" hidden>
