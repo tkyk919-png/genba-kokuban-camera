@@ -8,6 +8,6 @@ https://tkyk919-png.github.io/genba-kokuban-camera/
 - 撮影した日のうちに「未送付の写真を送る」で会社の保存先へ送ってください。
 - 改ざん検知機能はありません。公共業務の提出に使う前に、発注者へ確認してください。
 
-更新するときは、`sw.js` の `V` の番号を上げてください。上げないと、各スマホに新しい版が届きません。
+更新するときは、`sw.js` の `V` の番号を上げ、`index.html` の画面表示（`Ver.`と日付）も同じ番号にそろえてください。上げないと、各スマホに新しい版が届きません。
 
 Excel出力に [ExcelJS](https://github.com/exceljs/exceljs) 4.4.0（MIT License）を使っています。
