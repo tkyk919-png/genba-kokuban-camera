@@ -89,7 +89,7 @@ details{border-top:1px solid var(--line);margin-top:22px;padding-top:10px}summar
  <div class="form">
   <label class="f wide">工事件名<input id="project" list="projects" autocomplete="off"></label><datalist id="projects"></datalist>
   <label class="f wide">工事場所<input id="site" autocomplete="off"></label>
-  <label class="f wide">作業項目<input id="kind" list="kinds" autocomplete="off"></label><datalist id="kinds"></datalist>
+  <label class="f wide">作業項目<textarea id="kind" rows="2" placeholder="改行できます"></textarea></label>
   <label class="f wide">よく使う項目<select id="preset"><option value="">選ぶと上の欄に入ります</option></select></label>
   <button id="k-edit" class="wide">よく使う項目を編集</button>
   <label class="f wide">施工業者<input id="company" autocomplete="organization" placeholder="会社名"></label>
@@ -120,7 +120,7 @@ details{border-top:1px solid var(--line);margin-top:22px;padding-top:10px}summar
  <label class="btn alt">写真を選ぶ<input id="pick" type="file" accept="image/*"></label>
 </div><div id="b-save" hidden><button id="save" class="go">この写真を保存</button><button id="redo" class="alt">取り消す</button></div></div>
 <div id="msg" role="alert" hidden></div>
-<dialog id="kd" aria-labelledby="k-t"><h2 id="k-t">よく使う項目の編集</h2><label class="f">1行に1つずつ書きます。上から順に並びます。<textarea id="k-text" rows="12"></textarea></label><div class="acts" style="margin-top:12px"><button id="k-save" class="go">この内容で保存</button><button id="k-reset">最初の内容に戻す</button><button id="k-close">やめる</button></div></dialog>
+<dialog id="kd" aria-labelledby="k-t"><h2 id="k-t">よく使う項目の編集</h2><label class="f">1行に1つずつ書きます。上から順に並びます。黒板で改行したい所には「｜」を入れます（例 標準貫入試験｜GL-5m）。<textarea id="k-text" rows="12"></textarea></label><div class="acts" style="margin-top:12px"><button id="k-save" class="go">この内容で保存</button><button id="k-reset">最初の内容に戻す</button><button id="k-close">やめる</button></div></dialog>
 <dialog id="dlg" aria-label="写真の詳細"><img id="d-img" alt=""><p id="d-txt"></p><div class="acts"><button id="d-save" class="go">黒板入りを送る・保存</button><button id="d-orig">原本を送る・保存</button><button id="d-del" class="danger">削除</button><button id="d-close">閉じる</button></div></dialog>
 <script>
 {
@@ -155,9 +155,9 @@ function board(c,W,H,f){
  [['工事件名',f.project],['工事場所',f.site]].forEach(([l,v],i)=>{fit(c,l,x+p,y+i*r,k-2*p,r,r*.56);fit(c,v,x+k+p,y+i*r,iw-k-2*p,r,r*.6);line(x,y+(i+1)*r,x+iw,y+(i+1)*r)});
  line(x+k,y,x+k,y+2*r);
  /* 作業項目：中央に大きく。長いときだけ折り返す */
- const my=y+2*r,mh=ih-2*r-r*.75,mw=iw-4*p;let s=mh*.34,L=[f.kind];c.font=FONT(s);
- const one=c.measureText(f.kind).width;if(one>mw)s*=mw/one;
- if(s<mh*.17){s=mh*.24;for(;;){c.font=FONT(s);L=wrap(c,f.kind,mw);if(L.length*s*1.3<=mh*.92||s<mh*.06)break;s*=.94}}
+ const my=y+2*r,mh=ih-2*r-r*.75,mw=iw-4*p;let L=f.kind.split('\n').map(t=>t.trim()),s=Math.min(mh*.34,mh*.92/(L.length*1.3));c.font=FONT(s);
+ const one=Math.max(...L.map(t=>c.measureText(t).width));let fitS=one>mw?s*mw/one:s;
+ if(fitS<mh*.17&&one>mw){const t0=L.join('\n');s=Math.min(s,mh*.24);for(;;){c.font=FONT(s);L=wrap(c,t0,mw);if(L.length*s*1.3<=mh*.92||s<mh*.05)break;s*=.94}}else s=fitS;
  c.font=FONT(s);c.textAlign='center';L.forEach((t,i)=>c.fillText(t,x+iw/2,my+mh/2+s*1.3*(i-(L.length-1)/2)));
  /* 左下に会社名、右下に日付（項目名なし） */
  c.textAlign='left';const fy=y+ih-r*.8,fh=r*.75;fit(c,f.company,x+p,fy,iw*.66-2*p,fh,r*.4);
@@ -181,11 +181,11 @@ const keep=()=>{try{localStorage.setItem('koji-form',JSON.stringify(form()))}cat
 try{const o=JSON.parse(localStorage.getItem('koji-form')||'{}');for(const k of FIELDS)if(o[k])$(k).value=o[k]}catch{}
 $('day').value=ymd(new Date());
 let kinds=KINDS;try{const k=JSON.parse(localStorage.getItem('koji-kinds'));if(Array.isArray(k)&&k.length)kinds=k.map(String)}catch{}
-const showKinds=()=>{$('preset').replaceChildren(new Option('選ぶと上の欄に入ります',''),...kinds.map(k=>new Option(k,k)));$('kinds').replaceChildren(...kinds.map(k=>new Option(k,k)))};showKinds();
+const showKinds=()=>{$('preset').replaceChildren(new Option('選ぶと上の欄に入ります',''),...kinds.map(k=>new Option(k,k)));};showKinds();
 $('k-edit').onclick=()=>{$('k-text').value=kinds.join('\n');$('kd').showModal()};
 $('k-close').onclick=()=>$('kd').close();$('k-reset').onclick=()=>$('k-text').value=KINDS.join('\n');
 $('k-save').onclick=()=>{const k=[...new Set($('k-text').value.split('\n').map(x=>x.trim()).filter(Boolean))];kinds=k.length?k:KINDS;let ok=true;try{localStorage.setItem('koji-kinds',JSON.stringify(kinds))}catch{ok=false}showKinds();$('kd').close();say(ok?'よく使う項目を保存しました。':'このスマホには保存できませんでした。閉じると元に戻ります。',3000)};
-$('preset').onchange=e=>{if(e.target.value){$('kind').value=e.target.value;e.target.value='';keep();redraw()}};
+$('preset').onchange=e=>{if(e.target.value){$('kind').value=e.target.value.replace(/\s*[|｜]\s*/g,'\n');e.target.value='';keep();redraw()}};
 for(const k of [...FIELDS,'day'])$(k).addEventListener('input',()=>{if(k==='day')dayTouched=true;keep();redraw()});
 $('cv').onclick=e=>{const r=$('cv').getBoundingClientRect();$('pos').value=(e.clientY-r.top<r.height/2?'t':'b')+(e.clientX-r.left<r.width/2?'l':'r');keep();redraw()};
 
@@ -279,14 +279,15 @@ let xl;const lib=()=>xl||=new Promise((ok,ng)=>{const s=document.createElement('
 async function workbook(rs,prog=()=>{}){
  const wb=new ExcelJS.Workbook,ws=wb.addWorksheet('写真台帳',{pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.5,right:.4,top:.5,bottom:.5,header:.2,footer:.25}}});
  ws.headerFooter.oddFooter='&C&P / &N';ws.columns=[{width:52},{width:2},{width:13},{width:27}];
- const N=7,edge={style:'thin',color:{argb:'FF7A8A81'}};
+ const N=7,RH=[24,38,34,78,30,28],edge={style:'thin',color:{argb:'FF7A8A81'}};
  for(let i=0;i<rs.length;i++){
   prog(i+1);const r=rs[i],top=i*N+1,b=await blob(r),id=wb.addImage({buffer:await b.arrayBuffer(),extension:'jpeg'});
-  for(let j=0;j<N-1;j++)ws.getRow(top+j).height=38.6;ws.getRow(top+N-1).height=12;
-  const bw=369,bh=309,s=Math.min(bw/r.w,bh/r.h),w=r.w*s,h=r.h*s;
-  ws.addImage(id,{tl:{col:(bw-w)/2/bw,row:top-1+(bh-h)/2/(bh/6)},ext:{width:w,height:h},editAs:'oneCell'});
+  for(let j=0;j<N-1;j++)ws.getRow(top+j).height=RH[j];ws.getRow(top+N-1).height=12;
+  const bw=369,bh=309,s=Math.min((bw-8)/r.w,(bh-8)/r.h),w=r.w*s,h=r.h*s;
+  const at=px=>{let y=px*.75,j=0;while(j<5&&y>=RH[j])y-=RH[j++];return{nativeRow:top-1+j,nativeRowOff:Math.round(y*12700)}};
+  ws.addImage(id,{tl:{nativeCol:0,nativeColOff:Math.round((bw-w)/2*9525),...at((bh-h)/2)},ext:{width:w,height:h},editAs:'oneCell'});
   [['写真番号',i+1],['工事件名',r.project],['工事場所',spot(r)],['作業項目',r.kind],['施工業者',r.company],['日付',wa(r.day)]].forEach(([k,v],j)=>{
-   const a=ws.getCell(top+j,3),c=ws.getCell(top+j,4);a.value=k;c.value=v||'';for(const x of [a,c]){x.border={top:edge,bottom:edge,left:edge,right:edge};x.alignment={vertical:'middle',horizontal:'left',wrapText:true,shrinkToFit:false};x.font={name:'游ゴシック',size:x===a?9:10}}});
+   const a=ws.getCell(top+j,3),c=ws.getCell(top+j,4);a.value=k;c.value=v||'';for(const x of [a,c]){x.border={top:edge,bottom:edge,left:edge,right:edge};x.alignment={vertical:'middle',horizontal:'left',wrapText:true,shrinkToFit:false};x.font={name:'游ゴシック',size:x===a?9:String(v||'').split('\n').length>2?8:10}}});
   if(i%3===2&&i<rs.length-1)ws.getRow(top+N-1).addPageBreak();
  }
  return wb.xlsx.writeBuffer();
