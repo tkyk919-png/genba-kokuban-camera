@@ -76,7 +76,7 @@ details{border-top:1px solid var(--line);margin-top:22px;padding-top:10px}summar
 </head>
 <body>
 <header><div>
-<div class="top"><h1>現場黒板カメラ</h1><span id="ver">Ver.6（2026/12/23）</span></div>
+<div class="top"><h1>現場黒板カメラ</h1><span id="ver">Ver.7（2026/12/24）</span></div>
 <p id="state" role="status">写真を読み込んでいます</p>
 <nav role="tablist"><button id="tab-shoot" role="tab" aria-selected="true">撮影</button><button id="tab-list" role="tab" aria-selected="false">写真一覧</button></nav>
 </div></header>
@@ -96,9 +96,10 @@ details{border-top:1px solid var(--line);margin-top:22px;padding-top:10px}summar
   <button id="k-edit" class="wide">よく使う項目を編集</button>
   <label class="f wide">施工業者<input id="company" autocomplete="organization" placeholder="会社名"></label>
   <label class="f">撮影日<input id="day" type="date"></label>
+  <label class="f">黒板の日付<select id="dshow"><option value="on">表示する</option><option value="off">表示しない</option></select></label>
   <label class="f">黒板の位置<select id="pos"><option value="bl">左下</option><option value="br">右下</option><option value="tl">左上</option><option value="tr">右上</option><option value="none">黒板なし</option></select></label>
   <label class="f">黒板の大きさ<select id="size"><option value=".34">小</option><option value=".43" selected>中</option><option value=".54">大</option></select></label>
-  <label class="f">黒板入りの画素<select id="px"><option value="1280">約120万画素</option><option value="1600" selected>約190万画素</option><option value="2048">約310万画素</option></select></label>
+  <label class="f wide">黒板入りの画素<select id="px"><option value="1280">約120万画素</option><option value="1600" selected>約190万画素</option><option value="2048">約310万画素</option></select></label>
  </div>
 </section>
 <section id="list" hidden>
@@ -128,7 +129,7 @@ details{border-top:1px solid var(--line);margin-top:22px;padding-top:10px}summar
 {
 const $=i=>document.getElementById(i);
 const KINDS=['施工前','施工中','施工後','調査位置・孔口標高測量','足場仮設','機械据付','試掘・埋設物確認','掘削状況','標準貫入試験','サンプリング','孔内水平載荷試験','現場透水試験','地下水位測定','残尺確認','検尺','コア箱・標本','閉孔','原状復旧','使用機材','KY活動','安全施設'];
-const FIELDS=['project','site','kind','company','pos','size','px'];
+const FIELDS=['project','site','kind','company','dshow','pos','size','px'];
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const wa=s=>s?s.replace(/^(\d+)-(\d+)-(\d+)$/,(_,y,m,d)=>`${y}年${+m}月${+d}日`):'';
@@ -162,8 +163,8 @@ function board(c,W,H,f){
  if(fitS<mh*.17&&one>mw){const t0=L.join('\n');s=Math.min(s,mh*.24);for(;;){c.font=FONT(s);L=wrap(c,t0,mw);if(L.length*s*1.3<=mh*.92||s<mh*.05)break;s*=.94}}else s=fitS;
  c.font=FONT(s);c.textAlign='center';L.forEach((t,i)=>c.fillText(t,x+iw/2,my+mh/2+s*1.3*(i-(L.length-1)/2)));
  /* 左下に会社名、右下に日付（項目名なし） */
- c.textAlign='left';const fy=y+ih-r*.8,fh=r*.75;fit(c,f.company,x+p,fy,iw*.66-2*p,fh,r*.4);
- c.textAlign='right';fit(c,f.day.replace(/-/g,'/'),x+iw-p,fy,iw*.34-p,fh,r*.4);c.textAlign='left';
+ c.textAlign='left';const fy=y+ih-r*.8,fh=r*.75;const dt=f.dshow!=='off';fit(c,f.company,x+p,fy,iw*(dt?.66:1)-2*p,fh,r*.4);
+ c.textAlign='right';if(dt)fit(c,f.day.replace(/-/g,'/'),x+iw-p,fy,iw*.34-p,fh,r*.4);c.textAlign='left';
 }
 function draw(cv,img,f,rot=0){
  const v=$('dir-v').checked,q90=rot%2,a=img?img.naturalWidth:v?3:4,b=img?img.naturalHeight:v?4:3,iw=q90?b:a,ih=q90?a:b,s=img?Math.min(1,f.px/Math.max(iw,ih)):f.px/4;
@@ -215,7 +216,7 @@ $('save').onclick=async()=>{
   if(!['image/jpeg','image/png','image/webp'].includes(orig.type)){const o=document.createElement('canvas');draw(o,photo.img,{...f,px:1e9,pos:'none'});orig=await jpg(o,.95)}
   else orig=new Blob([orig],{type:orig.type});
   const id=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
-  const {pos,size,px,...meta}=f,it={id,meta:{...meta,at:photo.at,w:cv.width,h:cv.height},img,orig};
+  const {pos,size,px,dshow,...meta}=f,it={id,meta:{...meta,at:photo.at,w:cv.width,h:cv.height},img,orig};
   let kept=true;try{await q('readwrite',s=>s.put(it))}catch{kept=false}
   pend.push(it);reset();list();sync();
   say(kept?'保存しました。続けて撮影できます。':'端末内に保存できませんでした。画面を閉じる前に「写真一覧」から送ってください。',kept?3000:12000);
