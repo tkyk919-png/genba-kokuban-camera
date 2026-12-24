@@ -76,7 +76,7 @@ details{border-top:1px solid var(--line);margin-top:22px;padding-top:10px}summar
 </head>
 <body>
 <header><div>
-<div class="top"><h1>現場黒板カメラ</h1><span id="ver">Ver.7（2026/12/24）</span></div>
+<div class="top"><h1>現場黒板カメラ</h1><span id="ver">Ver.8（2026/12/24）</span></div>
 <p id="state" role="status">写真を読み込んでいます</p>
 <nav role="tablist"><button id="tab-shoot" role="tab" aria-selected="true">撮影</button><button id="tab-list" role="tab" aria-selected="false">写真一覧</button></nav>
 </div></header>
@@ -145,7 +145,16 @@ const q=async(mode,fn)=>{const d=await idb;return new Promise((ok,ng)=>{const t=
 const form=()=>Object.fromEntries([...FIELDS,'day'].map(k=>[k,$(k).value.trim()]));
 const fit=(c,t,x,y,w,h,max)=>{let s=Math.min(max,h*.72);c.font=`600 ${s}px "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif`;const m=c.measureText(t).width;if(m>w){s*=w/m;c.font=c.font.replace(/[\d.]+px/,s+'px')}c.fillText(t,x,y+h/2)};
 const FONT=s=>`600 ${s}px "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif`;
-const wrap=(c,t,w)=>{const out=[];for(const p of t.split('\n')){let l='';for(const ch of p){if(l&&c.measureText(l+ch).width>w){out.push(l);l=''}l+=ch}out.push(l)}return out};
+/* 折り返し：空白の所を優先し、番号や（その2）の途中では切らない */
+const wrap=(c,t,w)=>{
+ const W=x=>c.measureText(x).width,out=[];
+ for(const p of t.split('\n')){let l='';
+  for(const seg of p.split(/[ \u3000]+/)){
+   if(l&&W(l+' '+seg)>w&&(W(seg)<=w||W(l)>w*.6)){out.push(l);l=''}else if(l)l+=' ';
+   for(const tk of seg.match(/第?[A-Za-z0-9.,\-_\/]+号?|[(（][^)）]{1,6}[)）]|./gu)||[])
+    for(const ch of W(tk)>w?tk:[tk]){if(l&&W(l+ch)>w&&!/^[)）、。，．」』ー]$/.test(ch)){out.push(l.trimEnd());l=''}l+=ch}
+  }out.push(l)}
+ return out};
 function board(c,W,H,f){
  if(f.pos==='none')return;
  const w=Math.min(W*.92,Math.sqrt(W*H*4/3)*f.size),h=w*.75,m=Math.min(W,H)*.02,b=w*.018;
@@ -155,10 +164,18 @@ function board(c,W,H,f){
  c.strokeStyle='#fff';c.fillStyle='#fff';c.textBaseline='middle';c.textAlign='left';
  c.lineWidth=lw;c.strokeRect(x,y,iw,ih);c.lineWidth=lw*.6;
  const line=(a,b2,d,e)=>{c.beginPath();c.moveTo(a,b2);c.lineTo(d,e);c.stroke()};
- [['工事件名',f.project],['工事場所',f.site]].forEach(([l,v],i)=>{fit(c,l,x+p,y+i*r,k-2*p,r,r*.56);fit(c,v,x+k+p,y+i*r,iw-k-2*p,r,r*.6);line(x,y+(i+1)*r,x+iw,y+(i+1)*r)});
- line(x+k,y,x+k,y+2*r);
+ let ty=y;
+ for(const [l,v] of [['工事件名',f.project],['工事場所',f.site]]){
+  const vw=iw-k-2*p;let hh=r,z=r*.6;c.font=FONT(z);
+  if(c.measureText(v).width*.62>vw){ /* 長いときは折り返し、行を最大2倍まで広げる */
+   let L;z=r*.44;for(;;){c.font=FONT(z);L=wrap(c,v,vw);if(L.length*z*1.22<=r*1.8||z<r*.12)break;z*=.95}
+   hh=Math.max(r,L.length*z*1.22+r*.2);L.forEach((t,n)=>c.fillText(t,x+k+p,ty+hh/2+z*1.22*(n-(L.length-1)/2)));
+  }else fit(c,v,x+k+p,ty,vw,r,z);
+  fit(c,l,x+p,ty+(hh-r)/2,k-2*p,r,r*.56);ty+=hh;line(x,ty,x+iw,ty);
+ }
+ line(x+k,y,x+k,ty);
  /* 作業項目：中央に大きく。長いときだけ折り返す */
- const my=y+2*r,mh=ih-2*r-r*.75,mw=iw-4*p;let L=f.kind.split('\n').map(t=>t.trim()),s=Math.min(mh*.34,mh*.92/(L.length*1.3));c.font=FONT(s);
+ const my=ty,mh=y+ih-ty-r*.75,mw=iw-4*p;let L=f.kind.split('\n').map(t=>t.trim()),s=Math.min(mh*.34,mh*.92/(L.length*1.3));c.font=FONT(s);
  const one=Math.max(...L.map(t=>c.measureText(t).width));let fitS=one>mw?s*mw/one:s;
  if(fitS<mh*.17&&one>mw){const t0=L.join('\n');s=Math.min(s,mh*.24);for(;;){c.font=FONT(s);L=wrap(c,t0,mw);if(L.length*s*1.3<=mh*.92||s<mh*.05)break;s*=.94}}else s=fitS;
  c.font=FONT(s);c.textAlign='center';L.forEach((t,i)=>c.fillText(t,x+iw/2,my+mh/2+s*1.3*(i-(L.length-1)/2)));
